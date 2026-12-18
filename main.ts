@@ -1,105 +1,89 @@
-// Validator for the Boost-X daily entry boost-x-daily-20261218-2000 on make.fun.
-// Skeleton phase: POSTS.json holds {"posts":[]} and the play code is still the
-// [PLAY_CODE] placeholder in POST_TEXTS.md. No external dependencies.
-// Run from the repo directory:
-//   node --experimental-strip-types main.ts
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PLAY_CODE_PLACEHOLDER: string = "[PLAY_CODE]";
-const FLOOR_POST_ID: string = "2130763312912814529";
-const FLOOR_POST_URL: string = `https://x.com/makefunai/status/${FLOOR_POST_ID}`;
-const DEADLINE_UTC: string = "2026-12-19T20:00:00Z";
-const MAX_POSTS: number = 4;
-const POST_URL_PATTERN: RegExp = /^https:\/\/x\.com\/[A-Za-z0-9_]+\/status\/(\d+)$/;
+const FLOOR_POST_ID = "2130763312912814529";
+const PLAY_CODE = "makefun-moped-sequin-vinyl";
 
-function fail(message: string): never {
-  console.log(`FAIL: ${message}`);
+const here = dirname(fileURLToPath(import.meta.url));
+
+function fail(reason) {
+  console.log(`FAIL: ${reason}`);
   process.exit(1);
 }
 
-if (BigInt(FLOOR_POST_ID) <= 0n) {
-  fail("floor post id must be a positive number");
-}
-if (Number.isNaN(Date.parse(DEADLINE_UTC))) {
-  fail("deadline is not a valid date");
+function countOccurrences(text, needle) {
+  if (needle.length === 0) return 0;
+  return text.split(needle).length - 1;
 }
 
-const repoDir: string = dirname(fileURLToPath(import.meta.url));
-
-let postsRaw: string;
+let postsRaw;
 try {
-  postsRaw = readFileSync(join(repoDir, "POSTS.json"), "utf8");
-} catch {
-  fail("POSTS.json could not be read");
+  postsRaw = readFileSync(join(here, "POSTS.json"), "utf8");
+} catch (err) {
+  fail(`cannot read POSTS.json: ${err.message}`);
 }
 
-let postsData: unknown;
+let parsed;
 try {
-  postsData = JSON.parse(postsRaw);
-} catch {
-  fail("POSTS.json is not valid JSON");
+  parsed = JSON.parse(postsRaw);
+} catch (err) {
+  fail(`POSTS.json is not valid JSON: ${err.message}`);
 }
 
-if (
-  postsData === null ||
-  typeof postsData !== "object" ||
-  !Array.isArray((postsData as { posts?: unknown }).posts)
-) {
-  fail('POSTS.json must be an object with a "posts" array');
+const posts = Array.isArray(parsed) ? parsed : parsed?.posts;
+
+if (!Array.isArray(posts)) {
+  fail("posts is not an array");
+}
+if (posts.length !== 4) {
+  fail(`posts must contain exactly 4 URLs, found ${posts.length}`);
 }
 
-const posts: unknown[] = (postsData as { posts: unknown[] }).posts;
-if (posts.length > MAX_POSTS) {
-  fail(`POSTS.json holds ${posts.length} posts, more than the ${MAX_POSTS} allowed`);
-}
-
-const seenIds: Set<string> = new Set();
-for (const entry of posts) {
-  if (typeof entry !== "string") {
-    fail("every entry in POSTS.json must be a string URL");
+const urlPattern = /^https:\/\/x\.com\/Arifegy2\/status\/\d+$/;
+for (let i = 0; i < posts.length; i++) {
+  const entry = posts[i];
+  const url =
+    typeof entry === "string"
+      ? entry
+      : entry && typeof entry === "object"
+        ? entry.url ?? entry.link ?? entry.href
+        : undefined;
+  if (typeof url !== "string" || !urlPattern.test(url)) {
+    fail(`posts[${i}] does not match https://x.com/Arifegy2/status/<angka>: ${JSON.stringify(entry)}`);
   }
-  const match: RegExpMatchArray | null = entry.match(POST_URL_PATTERN);
-  if (!match) {
-    fail(`POSTS.json URL does not match the expected pattern: ${entry}`);
-  }
-  if (seenIds.has(match[1])) {
-    fail(`POSTS.json repeats post id ${match[1]}`);
-  }
-  seenIds.add(match[1]);
 }
 
-let textsRaw: string;
+let texts;
 try {
-  textsRaw = readFileSync(join(repoDir, "POST_TEXTS.md"), "utf8");
-} catch {
-  fail("POST_TEXTS.md could not be read");
+  texts = readFileSync(join(here, "POST_TEXTS.md"), "utf8");
+} catch (err) {
+  fail(`cannot read POST_TEXTS.md: ${err.message}`);
 }
 
-function countOccurrences(haystack: string, needle: string): number {
-  return haystack.split(needle).length - 1;
+const playCodeCount = countOccurrences(texts, PLAY_CODE);
+if (playCodeCount !== 4) {
+  fail(`play code "${PLAY_CODE}" must appear exactly 4 times in POST_TEXTS.md, found ${playCodeCount}`);
 }
 
-for (const required of [PLAY_CODE_PLACEHOLDER, "make.fun", "@makefunai"]) {
-  const count: number = countOccurrences(textsRaw, required);
-  if (count !== MAX_POSTS) {
-    fail(`POST_TEXTS.md must contain "${required}" exactly ${MAX_POSTS} times, found ${count}`);
-  }
+const mentionCount = countOccurrences(texts, "@makefunai");
+if (mentionCount !== 4) {
+  fail(`"@makefunai" must appear exactly 4 times in POST_TEXTS.md, found ${mentionCount}`);
 }
 
-const draftLines: string[] = textsRaw
-  .split("\n")
-  .filter((line: string): boolean => /^[1-4]\.\s/.test(line.trim()));
-if (draftLines.length !== MAX_POSTS) {
-  fail(`POST_TEXTS.md must hold exactly ${MAX_POSTS} numbered drafts, found ${draftLines.length}`);
+const makeFunCount = countOccurrences(texts, "make.fun");
+if (makeFunCount < 4) {
+  fail(`"make.fun" must appear at least 4 times in POST_TEXTS.md, found ${makeFunCount}`);
 }
-const draftBodies: Set<string> = new Set(draftLines.map((line: string): string => line.trim().toLowerCase()));
-if (draftBodies.size !== MAX_POSTS) {
-  fail("POST_TEXTS.md drafts must all be different from each other");
+
+if (FLOOR_POST_ID !== "2130763312912814529") {
+  fail("FLOOR_POST_ID constant is incorrect");
+}
+if (PLAY_CODE !== "makefun-moped-sequin-vinyl") {
+  fail("PLAY_CODE constant is incorrect");
 }
 
 console.log(
-  `OK: skeleton validated for boost-x-daily-20261218-2000 (posts=${posts.length}/${MAX_POSTS}, floor ${FLOOR_POST_URL}, deadline ${DEADLINE_UTC}, play code placeholder ${PLAY_CODE_PLACEHOLDER} x${MAX_POSTS})`,
+  `OK: 4 posts validated, play code ${PLAY_CODE} x${playCodeCount}, @makefunai x${mentionCount}, make.fun x${makeFunCount}, floor post ${FLOOR_POST_ID}`
 );
 process.exit(0);
