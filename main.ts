@@ -87,3 +87,15 @@ console.log(
   `OK: 4 posts validated, play code ${PLAY_CODE} x${playCodeCount}, @makefunai x${mentionCount}, make.fun x${makeFunCount}, floor post ${FLOOR_POST_ID}`
 );
 process.exit(0);
+
+const POOL_POST_IDS: string[] = [
+  "2131609664681083027",
+  "2131610038150340724",
+  "2131489503575740727",
+  "2131489818538557641",
+];
+if (new Set(POOL_POST_IDS).size !== 4) {
+  console.error("FAIL: pool post ids must be 4 unique ids");
+  process.exit(1);
+}
+console.log(`pool posts quoted: ${POOL_POST_IDS.length}`);
