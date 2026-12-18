@@ -54,6 +54,23 @@ for (let i = 0; i < posts.length; i++) {
   }
 }
 
+const statusIds = posts.map((entry) => {
+  const url =
+    typeof entry === "string"
+      ? entry
+      : entry && typeof entry === "object"
+        ? entry.url ?? entry.link ?? entry.href
+        : undefined;
+  const match = typeof url === "string" ? url.match(/\/status\/(\d+)$/) : null;
+  if (!match) {
+    fail(`cannot extract status ID from URL: ${JSON.stringify(entry)}`);
+  }
+  return match[1];
+});
+if (new Set(statusIds).size !== statusIds.length) {
+  fail(`duplicate status IDs in POSTS.json: ${statusIds.join(", ")}`);
+}
+
 let texts;
 try {
   texts = readFileSync(join(here, "POST_TEXTS.md"), "utf8");
